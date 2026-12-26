@@ -5,6 +5,9 @@ on:
     # 06:00 in Haiti (UTC-5) = 11:00 UTC
     - cron: "0 11 * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/daily-video.yml"
 
 permissions:
   contents: read
