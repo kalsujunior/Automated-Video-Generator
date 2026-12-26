@@ -1,0 +1,90 @@
+name: Daily French Motivation Video
+
+on:
+  schedule:
+    # 06:00 in Haiti (UTC-5) = 11:00 UTC
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-motivation-video
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_ENV: production
+      OPENVERSE_ENABLED: "true"
+      MEDIA_VERIFICATION_ENABLED: "false"
+      TTS_PROVIDER: edge-tts
+      VIDEO_VOICE: fr-FR-HenriNeural
+      VIDEO_ORIENTATION: portrait
+      MUSIC_ENABLED: "true"
+      AUTO_FREE_MUSIC: "true"
+      AGENTIC_MAX_RUN_MS: "2400000"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install project dependencies
+        run: |
+          npm ci
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Choose today's French motivation topic
+        id: topic
+        shell: bash
+        run: |
+          topics=(
+            "Discipline quotidienne : agir même quand la motivation disparaît"
+            "Sortir de la procrastination avec une première petite action"
+            "Construire sa confiance en tenant ses propres promesses"
+            "La patience et les petits progrès qui changent une vie"
+            "Apprendre de ses échecs sans abandonner son objectif"
+            "Gérer son temps et protéger ses priorités"
+            "Développer une mentalité de croissance face aux difficultés"
+            "La constance : pourquoi avancer un peu chaque jour fonctionne"
+            "Oser commencer avant de se sentir parfaitement prêt"
+            "Transformer les obstacles en occasions d'apprendre"
+            "Se comparer moins et mesurer ses propres progrès"
+            "Créer des habitudes solides pour atteindre ses objectifs"
+          )
+          index=$(( ($(date -u +%j) - 1) % ${#topics[@]} ))
+          echo "value=${topics[$index]}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate vertical motivational video
+        run: |
+          npm run agentic -- --topic "Crée une courte vidéo de motivation entièrement en français sur ce thème : ${{ steps.topic.outputs.value }}. Écris une narration naturelle, énergique et inspirante en français, avec une accroche forte, des conseils concrets et une conclusion qui pousse à agir. Ne cite aucun nom de chaîne ni de compte." --title "Motivation du jour" --orientation portrait --preset cinematic
+
+      - name: Upload generated MP4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-motivation-${{ github.run_number }}
+          path: |
+            workspace/jobs/**/*.mp4
+            output/**/*.mp4
+          if-no-files-found: warn
+          retention-days: 7
