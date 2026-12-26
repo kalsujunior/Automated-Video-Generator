@@ -52,7 +52,7 @@ jobs:
 
       - name: Install project dependencies
         run: |
-          npm ci
+          npm ci --include=dev
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
